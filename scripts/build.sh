@@ -2,15 +2,38 @@
 # build.sh — Build loglens binary for one or multiple platforms.
 #
 # Usage:
-#   ./scripts/build.sh                  # current platform only
-#   ./scripts/build.sh --all            # all supported platforms
+#   ./scripts/build.sh                          # current platform only
+#   ./scripts/build.sh --all                    # all supported platforms
 #   ./scripts/build.sh --platform linux/amd64
+#   ./scripts/build.sh -v 1.2.3 --all           # override version
+#   ./scripts/build.sh --version 1.2.3 --all
 
 set -euo pipefail
 
 APP="loglens"
 OUT_DIR="bin"
-VERSION=$(git describe --tags --always --dirty 2>/dev/null || echo "dev")
+VERSION="0.0.1"
+
+# Parse -v/--version flag (may appear before or after other args)
+REMAINING_ARGS=()
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -v|--version)
+      if [[ -z "${2:-}" ]]; then
+        echo "Error: $1 requires a version string (e.g. 1.2.3)" >&2
+        exit 1
+      fi
+      VERSION="$2"
+      shift 2
+      ;;
+    *)
+      REMAINING_ARGS+=("$1")
+      shift
+      ;;
+  esac
+done
+set -- "${REMAINING_ARGS[@]+"${REMAINING_ARGS[@]}"}"
+
 BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 LDFLAGS="-s -w -X main.version=${VERSION} -X main.buildTime=${BUILD_TIME}"
 
@@ -31,7 +54,7 @@ build_target() {
   local ext=""
   [[ "$os" == "windows" ]] && ext=".exe"
 
-  local out="${OUT_DIR}/${APP}-${os}-${arch}${ext}"
+  local out="${OUT_DIR}/${APP}-${os}-${arch}-${VERSION}${ext}"
   echo "  building ${out}..."
   GOOS="$os" GOARCH="$arch" go build -ldflags "${LDFLAGS}" -o "${out}" .
 }
