@@ -1,0 +1,32 @@
+# Binaries
+bin/
+dist/
+loglens
+loglens.exe
+*.exe
+
+# Go build cache
+*.o
+*.a
+*.so
+
+# Test cache & coverage
+*.test
+*.out
+coverage.html
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Editor
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+
+# Test data (keep sample, ignore real logs)
+testdata/*.log
+!testdata/sample.log
