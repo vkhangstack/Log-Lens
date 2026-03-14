@@ -40,8 +40,16 @@ type RequestPayload struct {
 // commonUserIDKeys are candidate keys searched inside the data payload.
 var commonUserIDKeys = []string{"userId", "user_id", "uid", "accountId", "account_id", "memberId", "member_id"}
 
-// ParseLine parses a single NDJSON log line into a LogEntry.
+// ParseLine auto-detects the log format (JSON or inline text) and parses accordingly.
 func ParseLine(line []byte) (*LogEntry, error) {
+	// Non-JSON lines: try inline text pattern, fall back to best-effort raw parser
+	if len(line) > 0 && line[0] != '{' {
+		if entry, err := ParseInlineText(line); err == nil {
+			return entry, nil
+		}
+		return ParseRawText(line), nil
+	}
+
 	var entry LogEntry
 	if err := json.Unmarshal(line, &entry); err != nil {
 		return nil, fmt.Errorf("invalid JSON: %w", err)

@@ -63,13 +63,26 @@ func statusColor(code string) *color.Color {
 func PrintEntry(entry *parser.LogEntry) {
 	sevColor := severityColor(entry.Severity)
 
-	// Header line: timestamp | severity | service@version | env
-	timeStr := colorTime.Sprintf("%s", entry.Timestamp.Format("2006-01-02 15:04:05.000"))
+	// Header line: timestamp | severity | service[@version] [env]
+	tsDisplay := "?"
+	if !entry.Timestamp.IsZero() {
+		tsDisplay = entry.Timestamp.Format("2006-01-02 15:04:05.000")
+	}
+	timeStr := colorTime.Sprint(tsDisplay)
 	sevStr := sevColor.Sprintf("%-5s", entry.Severity)
-	svcStr := colorService.Sprintf("%s@%s", entry.ServiceName, entry.ServiceVer)
-	envStr := colorKey.Sprintf("[%s]", entry.Environment)
 
-	fmt.Printf("%s  %s  %s %s\n", timeStr, sevStr, svcStr, envStr)
+	svcPart := entry.ServiceName
+	if entry.ServiceVer != "" {
+		svcPart = entry.ServiceName + "@" + entry.ServiceVer
+	}
+	svcStr := colorService.Sprint(svcPart)
+
+	envStr := ""
+	if entry.Environment != "" {
+		envStr = " " + colorKey.Sprintf("[%s]", entry.Environment)
+	}
+
+	fmt.Printf("%s  %s  %s%s\n", timeStr, sevStr, svcStr, envStr)
 
 	// Log message
 	fmt.Printf("  %s %s\n", colorKey.Sprint("msg:"), colorMsg.Sprint(entry.Message))
@@ -77,12 +90,22 @@ func PrintEntry(entry *parser.LogEntry) {
 	// Request payload if present
 	if entry.Request != nil {
 		req := entry.Request
-		codeStr := statusColor(req.Code).Sprintf("HTTP %s", req.Code)
-		fmt.Printf("  %s %s  %s %s  %s %s\n",
-			colorKey.Sprint("status:"), codeStr,
-			colorKey.Sprint("time:"), colorVal.Sprint(req.RequestTime),
-			colorKey.Sprint("reqId:"), colorKey.Sprint(req.RequestID),
-		)
+		// Show HTTP status line only when a code is available (JSON format)
+		if req.Code != "" {
+			codeStr := statusColor(req.Code).Sprintf("HTTP %s", req.Code)
+			fmt.Printf("  %s %s  %s %s  %s %s\n",
+				colorKey.Sprint("status:"), codeStr,
+				colorKey.Sprint("time:"), colorVal.Sprint(req.RequestTime),
+				colorKey.Sprint("reqId:"), colorKey.Sprint(req.RequestID),
+			)
+		} else if req.RequestID != "" {
+			// Inline text format: show worker correlation id and user id
+			fmt.Printf("  %s %s", colorKey.Sprint("workerId:"), colorKey.Sprint(req.RequestID))
+			if req.UserID != "" {
+				fmt.Printf("  %s %s", colorKey.Sprint("userId:"), colorKey.Sprint(req.UserID))
+			}
+			fmt.Println()
+		}
 		if req.Message != "" {
 			fmt.Printf("  %s %s\n", colorKey.Sprint("resp:"), colorVal.Sprint(req.Message))
 		}
@@ -107,12 +130,16 @@ func PrintEntry(entry *parser.LogEntry) {
 // PrintCompact renders a single-line compact summary of a log entry.
 func PrintCompact(entry *parser.LogEntry) {
 	sevColor := severityColor(entry.Severity)
-	timeStr := entry.Timestamp.Format("15:04:05")
+	tsDisplay := "?"
+	if !entry.Timestamp.IsZero() {
+		tsDisplay = entry.Timestamp.Format("15:04:05")
+	}
+	timeStr := tsDisplay
 	sev := sevColor.Sprintf("%-5s", entry.Severity)
 	msg := entry.Message
 
 	status := ""
-	if entry.Request != nil {
+	if entry.Request != nil && entry.Request.Code != "" {
 		status = statusColor(entry.Request.Code).Sprintf(" [%s %s]", entry.Request.Code, entry.Request.RequestTime)
 	}
 
