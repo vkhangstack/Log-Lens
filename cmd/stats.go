@@ -24,7 +24,7 @@ var statsCmd = &cobra.Command{
 	Use:   "stats [file]",
 	Short: "Show aggregated statistics for log entries",
 	Long:  "Read NDJSON log file (or stdin) and print a summary: severity breakdown, status codes, request timing.",
-	Args:  cobra.MaximumNArgs(1),
+	Args:  cobra.MinimumNArgs(1),
 	RunE:  runStats,
 }
 

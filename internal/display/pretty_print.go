@@ -119,6 +119,25 @@ func PrintEntry(entry *parser.LogEntry) {
 		}
 	}
 
+	// HTTP metadata from OpenTelemetry-style logs
+	if entry.HTTPMethod != "" {
+		fmt.Printf("  %s %s %s",
+			colorKey.Sprint("http:"), colorVal.Sprintf("%s %s", entry.HTTPMethod, entry.HTTPRoute),
+			colorKey.Sprintf("(%s)", entry.HTTPScheme),
+		)
+		if entry.ClientIP != "" {
+			fmt.Printf("  %s %s", colorKey.Sprint("client:"), colorKey.Sprint(entry.ClientIP))
+		}
+		fmt.Println()
+	}
+	if entry.TraceID != "" {
+		fmt.Printf("  %s %s", colorKey.Sprint("trace:"), colorKey.Sprint(entry.TraceID))
+		if entry.SpanID != "" {
+			fmt.Printf("  %s %s", colorKey.Sprint("span:"), colorKey.Sprint(entry.SpanID))
+		}
+		fmt.Println()
+	}
+
 	// Metadata footer
 	fmt.Printf("  %s %s  %s %d\n",
 		colorKey.Sprint("host:"), colorKey.Sprint(entry.HostName),

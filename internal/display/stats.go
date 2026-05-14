@@ -92,7 +92,7 @@ func parseRequestTime(s string) time.Duration {
 func PrintStats(s *Stats) {
 	sep := colorKey.Sprint(strings.Repeat("═", 52))
 	fmt.Println(sep)
-	fmt.Println(colorService.Sprint("  KBM Chocolat Service — Log Statistics"))
+	fmt.Println(colorService.Sprint("  Log Lens — Statistics"))
 	fmt.Println(sep)
 
 	fmt.Printf("  %s %s\n", colorKey.Sprint("Total entries:"), colorVal.Sprintf("%d", s.Total))

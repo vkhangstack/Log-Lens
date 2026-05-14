@@ -4,7 +4,10 @@ package cmd
 import (
 	"bufio"
 	"fmt"
+	"io"
 	"os"
+	"path/filepath"
+	"sort"
 	"time"
 
 	"github.com/vkhangstack/loglens/internal/display"
@@ -30,7 +33,7 @@ var viewCmd = &cobra.Command{
 	Use:   "view [file]",
 	Short: "Parse and pretty-print log entries",
 	Long:  "Read NDJSON log file (or stdin) and display entries with color formatting and optional filters.",
-	Args:  cobra.MaximumNArgs(1),
+	Args:  cobra.MinimumNArgs(1),
 	RunE:  runView,
 }
 
@@ -124,18 +127,87 @@ func buildFilterOptions() (filter.Options, error) {
 	return opts, nil
 }
 
-// openInput returns a scanner over the given file or stdin.
+// openInput returns a scanner over the given file(s) or stdin.
+// Supports multiple args (shell-expanded globs) and glob patterns within a single arg.
 func openInput(args []string) (*bufio.Scanner, func(), error) {
 	if len(args) == 0 {
 		scanner := bufio.NewScanner(os.Stdin)
 		scanner.Buffer(make([]byte, 1024*1024), 1024*1024)
 		return scanner, func() {}, nil
 	}
-	f, err := os.Open(args[0])
-	if err != nil {
-		return nil, nil, err
+
+	// Collect all file paths: expand globs in each arg, or use shell-expanded args directly
+	var files []string
+	for _, arg := range args {
+		expanded, err := expandGlob(arg)
+		if err != nil {
+			return nil, nil, err
+		}
+		files = append(files, expanded...)
 	}
-	scanner := bufio.NewScanner(f)
+
+	if len(files) == 1 {
+		f, err := os.Open(files[0])
+		if err != nil {
+			return nil, nil, err
+		}
+		scanner := bufio.NewScanner(f)
+		scanner.Buffer(make([]byte, 1024*1024), 1024*1024)
+		return scanner, func() { f.Close() }, nil
+	}
+
+	// Multiple files: concatenate them into a single reader
+	var readers []io.Reader
+	var closers []func()
+	for _, path := range files {
+		f, err := os.Open(path)
+		if err != nil {
+			for _, c := range closers {
+				c()
+			}
+			return nil, nil, fmt.Errorf("open %s: %w", path, err)
+		}
+		readers = append(readers, f)
+		closers = append(closers, func() { f.Close() })
+	}
+
+	combined := io.MultiReader(readers...)
+	scanner := bufio.NewScanner(combined)
 	scanner.Buffer(make([]byte, 1024*1024), 1024*1024)
-	return scanner, func() { f.Close() }, nil
+	cleanup := func() {
+		for _, c := range closers {
+			c()
+		}
+	}
+	return scanner, cleanup, nil
+}
+
+// expandGlob resolves a file path that may contain glob characters into sorted file paths.
+// If the path has no glob characters, it is returned as-is.
+func expandGlob(pattern string) ([]string, error) {
+	// Check if the pattern contains glob characters
+	if !hasGlobChar(pattern) {
+		return []string{pattern}, nil
+	}
+
+	matches, err := filepath.Glob(pattern)
+	if err != nil {
+		return nil, fmt.Errorf("invalid glob pattern %q: %w", pattern, err)
+	}
+	if len(matches) == 0 {
+		return nil, fmt.Errorf("no files match pattern %q", pattern)
+	}
+
+	sort.Strings(matches)
+	return matches, nil
+}
+
+// hasGlobChar returns true if the string contains glob metacharacters.
+func hasGlobChar(s string) bool {
+	for _, c := range s {
+		if c == '*' || c == '?' || c == '[' {
+			return true
+		}
+	}
+	return false
 }

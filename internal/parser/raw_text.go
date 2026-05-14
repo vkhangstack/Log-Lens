@@ -3,6 +3,7 @@
 package parser
 
 import (
+	"encoding/json"
 	"regexp"
 	"strings"
 	"time"
@@ -53,7 +54,7 @@ func ParseRawText(line []byte) *LogEntry {
 		for _, layout := range p.layouts {
 			if t, err := time.Parse(layout, tsStr); err == nil {
 				entry.Timestamp = t
-				entry.RawTime = tsStr
+				entry.RawTime = json.RawMessage(`"` + tsStr + `"`)
 				// Trim the timestamp prefix (and a trailing space/bracket) from message
 				entry.Message = strings.TrimSpace(s[loc[1]:])
 				break

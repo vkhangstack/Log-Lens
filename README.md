@@ -206,7 +206,7 @@ loglens follow app.log --poll 100
 
 ```
 ════════════════════════════════════════════════════
-  KBM Chocolat Service — Log Statistics
+  Log Lens — Statistics
 ════════════════════════════════════════════════════
   Total entries: 4
   Time range:    2026-03-03 17:00:17 → 2026-03-03 17:03:10

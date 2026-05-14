@@ -2,10 +2,8 @@
 package cmd
 
 import (
-	"bufio"
 	"encoding/json"
 	"fmt"
-	"os"
 	"strings"
 	"time"
 
@@ -37,7 +35,7 @@ var traceCmd = &cobra.Command{
 	Short: "Deep analysis of all log entries for a requestId or userId",
 	Long: `Scan the log file and collect every entry matching the given requestId or userId,
 then display a chronological timeline with request details, timing, and a summary.`,
-	Args: cobra.ExactArgs(1),
+	Args: cobra.MinimumNArgs(1),
 	RunE: runTrace,
 }
 
@@ -51,15 +49,13 @@ func init() {
 }
 
 func runTrace(cmd *cobra.Command, args []string) error {
-	f, err := os.Open(args[0])
+	scanner, cleanup, err := openInput(args)
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer cleanup()
 
 	var entries []*parser.LogEntry
-	scanner := bufio.NewScanner(f)
-	scanner.Buffer(make([]byte, 1024*1024), 1024*1024)
 
 	for scanner.Scan() {
 		line := scanner.Bytes()
@@ -90,7 +86,19 @@ func runTrace(cmd *cobra.Command, args []string) error {
 // matchTrace checks if an entry matches the trace flags.
 func matchTrace(entry *parser.LogEntry) bool {
 	if traceFlags.requestID != "" {
-		return entry.Request != nil && entry.Request.RequestID == traceFlags.requestID
+		// Match against nested RequestPayload.RequestID (old format)
+		if entry.Request != nil && entry.Request.RequestID == traceFlags.requestID {
+			return true
+		}
+		// Match against trace_id field (OpenTelemetry format)
+		if entry.TraceID == traceFlags.requestID {
+			return true
+		}
+		// Match against raw request.id field (plain string trace ID)
+		if entry.RawRequest == traceFlags.requestID {
+			return true
+		}
+		return false
 	}
 	if traceFlags.userID != "" {
 		return entry.Request != nil && entry.Request.UserID == traceFlags.userID

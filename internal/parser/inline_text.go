@@ -2,6 +2,7 @@
 package parser
 
 import (
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"strconv"
@@ -31,8 +32,9 @@ func ParseInlineText(line []byte) (*LogEntry, error) {
 
 	// m[1]=timestamp, m[2]=severity, m[3]=pid, m[4]=fullClass
 	// m[5]=workerId (optional), m[6]=userId (optional), m[7]=message
+	tsStr := string(m[1])
 	entry := &LogEntry{
-		RawTime:     string(m[1]),
+		RawTime:     json.RawMessage(`"` + tsStr + `"`),
 		Severity:    string(m[2]),
 		ServiceName: string(m[4]),
 		Message:     string(m[7]),
@@ -45,7 +47,7 @@ func ParseInlineText(line []byte) (*LogEntry, error) {
 
 	// Parse timestamp using known layouts
 	for _, layout := range inlineTimestampLayouts {
-		if t, err := time.Parse(layout, entry.RawTime); err == nil {
+		if t, err := time.Parse(layout, tsStr); err == nil {
 			entry.Timestamp = t
 			break
 		}

@@ -27,7 +27,7 @@ var followFlags struct {
 var followCmd = &cobra.Command{
 	Use:   "follow <file>",
 	Short: "Tail a log file and stream new entries (like tail -f)",
-	Args:  cobra.ExactArgs(1),
+	Args:  cobra.MinimumNArgs(1),
 	RunE:  runFollow,
 }
 
